@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Monthly Budget</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1c1c1e;
+            --text-secondary: #8e8e93;
+            --accent: #007aff;
+            --danger: #ff3b30;
+            --success: #34c759;
+            --warning: #ffcc00;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 16px;
+            padding-bottom: 50px;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 4px;
+        }
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .category-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .category-body {
+            display: none;
+            margin-top: 12px;
+            border-top: 1px solid #efeff4;
+            padding-top: 12px;
+        }
+        .category-body.open {
+            display: block;
+        }
+        .input-group {
+            margin-bottom: 10px;
+            display: flex;
+            gap: 8px;
+        }
+        select, input {
+            padding: 8px 12px;
+            border: 1px solid #c7c7cc;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+        input[type="number"] {
+            width: 90px;
+        }
+        input[type="text"] {
+            flex: 1;
+        }
+        button {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        button.secondary {
+            background-color: #e5e5ea;
+            color: var(--text-main);
+        }
+        .progress-bar-container {
+            background-color: #e5e5ea;
+            border-radius: 6px;
+            height: 10px;
+            width: 100%;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: var(--success);
+            transition: width 0.3s ease, background-color 0.3s ease;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 6px;
+        }
+        .transaction-list {
+            list-style: none;
+            padding: 0;
+            margin: 8px 0 0 0;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+        .transaction-list li {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            padding: 4px 0;
+            border-bottom: 1px solid #f4f4f6;
+        }
+        .add-category-box {
+            display: flex;
+            gap: 8px;
+            margin-top: 20px;
+        }
+        .delete-btn {
+            background: none;
+            color: var(--danger);
+            border: none;
+            font-size: 12px;
+            padding: 0;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Monthly Budget</h1>
+    <div class="subtitle">Track your spending by category</div>
+
+    <div id="categories-container"></div>
+
+    <div class="card">
+        <h3>Add New Category Window</h3>
+        <div class="add-category-box">
+            <select id="newCatSelect">
+                <option value="VEHICLE">VEHICLE</option>
+                <option value="RENT">RENT</option>
+                <option value="UTILITIES">UTILITIES</option>
+                <option value="SUBSCRIPTIONS">SUBSCRIPTIONS</option>
+                <option value="FOOD">FOOD</option>
+                <option value="WORK">WORK</option>
+                <option value="HOME">HOME</option>
+            </select>
+            <input type="text" id="newCatCustom" placeholder="Or custom name...">
+            <button onclick="addCategoryWindow()">Add</button>
+        </div>
+    </div>
+
+    <script>
+        let categories = JSON.parse(localStorage.getItem('budget_categories')) || [
+            { id: 1, name: 'VEHICLE', budget: 300, transactions: [] },
+            { id: 2, name: 'FOOD', budget: 600, transactions: [] },
+            { id: 3, name: 'RENT', budget: 1500, transactions: [] }
+        ];
+
+        function saveData() {
+            localStorage.setItem('budget_categories', JSON.stringify(categories));
+            render();
+        }
+
+        function toggleCategory(id) {
+            const body = document.getElementById(`body-${id}`);
+            body.classList.toggle('open');
+        }
+
+        function updateBudget(id, value) {
+            const cat = categories.find(c => c.id === id);
+            cat.budget = parseFloat(value) || 0;
+            saveData();
+        }
+
+        function addTransaction(id) {
+            const descInput = document.getElementById(`desc-${id}`);
+            const amountInput = document.getElementById(`amount-${id}`);
+            
+            const desc = descInput.value.trim();
+            const amount = parseFloat(amountInput.value);
+
+            if (!desc || isNaN(amount) || amount <= 0) return;
+
+            const cat = categories.find(c => c.id === id);
+            cat.transactions.push({ desc, amount });
+
+            descInput.value = '';
+            amountInput.value = '';
+            saveData();
+        }
+
+        function deleteTransaction(catId, index) {
+            const cat = categories.find(c => c.id === catId);
+            cat.transactions.splice(index, 1);
+            saveData();
+        }
+
+        function deleteCategory(id) {
+            categories = categories.filter(c => c.id !== id);
+            saveData();
+        }
+
+        function addCategoryWindow() {
+            const select = document.getElementById('newCatSelect');
+            const customInput = document.getElementById('newCatCustom');
+            const name = customInput.value.trim() ? customInput.value.trim().toUpperCase() : select.value;
+
+            categories.push({
+                id: Date.now(),
+                name: name,
+                budget: 0,
+                transactions: []
+            });
+
+            customInput.value = '';
+            saveData();
+        }
+
+        function render() {
+            const container = document.getElementById('categories-container');
+            container.innerHTML = '';
+
+            categories.forEach(cat => {
+                const totalSpent = cat.transactions.reduce((sum, t) => sum + t.amount, 0);
+                const percent = cat.budget > 0 ? Math.min((totalSpent / cat.budget) * 100, 100) : 0;
+                
+                let barColor = 'var(--success)';
+                if (percent >= 85) barColor = 'var(--warning)';
+                if (percent >= 100) barColor = 'var(--danger)';
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="category-header" onclick="toggleCategory(${cat.id})">
+                        <span>📂 ${cat.name}</span>
+                        <span>$${totalSpent.toFixed(2)} / $<input type="number" value="${cat.budget}" onchange="updateBudget(${cat.id}, this.value)" onclick="event.stopPropagation()"></span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" style="width: ${percent}%; background-color: ${barColor};"></div>
+                    </div>
+                    <div class="stats">
+                        <span>Spent: $${totalSpent.toFixed(2)}</span>
+                        <span>Limit: $${cat.budget}</span>
+                    </div>
+                    <div class="category-body" id="body-${cat.id}">
+                        <div class="input-group" style="margin-top: 10px;">
+                            <input type="text" id="desc-${cat.id}" placeholder="Charge description...">
+                            <input type="number" id="amount-${cat.id}" placeholder="Amt">
+                            <button onclick="addTransaction(${cat.id})">Add</button>
+                        </div>
+                        <ul class="transaction-list">
+                            ${cat.transactions.map((t, i) => `
+                                <li>
+                                    <span>${t.desc} - $${t.amount.toFixed(2)}</span>
+                                    <button class="delete-btn" onclick="deleteTransaction(${cat.id}, ${i})">✕</button>
+                                </li>
+                            `).join('')}
+                        </ul>
+                        <div style="margin-top: 12px; text-align: right;">
+                            <button class="secondary" onclick="deleteCategory(${cat.id})">Delete Window</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        render();
+    </script>
+</body>
+</html>
